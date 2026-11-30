@@ -1,2 +1,37 @@
 # Huishouden-app
-Huishouden casa maurubs
+
+Een app voor twee personen om samen het huishouden te plannen: wie kookt wat, wie maakt wat schoon, wie doet de was en wie doet de boodschappen.
+
+## Gebruiken
+
+1. Open de link van de app (GitHub Pages) op je telefoon.
+2. **iPhone:** tik in Safari op Delen en kies **Zet op beginscherm**.
+   **Android:** tik in Chrome op het menu (⋮) en kies **App installeren** of **Toevoegen aan startscherm**.
+3. Open de app voortaan via het icoon op je beginscherm.
+
+## Wat zit erin
+
+- **Week**: per dag wie wat doet. Tik op een activiteit om hem aan te passen, tik op een naam om te wisselen.
+- **Maand**: kalender met wie heeft gekookt, schoongemaakt, gewassen of boodschappen gedaan, plus totalen.
+- **Koken**: avondeten per dag plannen, gerechten met foto, ingrediënten en notitie.
+- **Schoonmaken** en **Was**: vaste klussen (wekelijks of maandelijks) die vanzelf in de planning komen. Stofzuigen en dweilen kunnen ook door de robotstofzuiger.
+- **Boodschappen**: gedeelde lijst; ingrediënten van geplande gerechten komen er vanzelf op.
+- **Instellingen**: namen en kleuren, robotstofzuiger aan/uit, back-up maken en terugzetten.
+
+## Opslag (versie 1)
+
+Alles wordt bewaard **op het apparaat zelf** (IndexedDB in de browser). Er is geen server of database.
+Dat betekent dat elke telefoon zijn eigen gegevens heeft. Met **Instellingen → Back-up** kun je gegevens overzetten.
+In een volgende versie komt een gedeelde database, zodat je elkaars wijzigingen direct ziet. Daarvoor hoeft alleen `js/store.js` aangepast te worden.
+
+## Techniek
+
+- Geen bouwstap nodig: gewone HTML, CSS en JavaScript-modules.
+- [Preact](https://preactjs.com) + [htm](https://github.com/developit/htm) (MIT), meegeleverd in `js/vendor/`.
+- Werkt offline dankzij `sw.js`. Verhoog `VERSION` in `sw.js` bij elke nieuwe versie.
+- Lokaal testen: `python3 -m http.server` in deze map en open `http://localhost:8000`.
+
+## Foto's
+
+De voorbeeldfoto's in `img/gerechten/` komen uit de GCompris-afbeeldingen (KDE) en zijn vrijgegeven onder CC0 of Public Domain
+(makers: Miansari66, Garitzko, Popo le Chien, Kurt Kaiser, Bestalex, Paula Santos).
