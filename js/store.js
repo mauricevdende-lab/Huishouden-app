@@ -20,7 +20,7 @@ function openDb() {
   });
 }
 
-async function idbGet(key) {
+export async function idbGet(key) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const r = db.transaction('kv').objectStore('kv').get(key);
@@ -29,7 +29,7 @@ async function idbGet(key) {
   });
 }
 
-async function idbSet(key, value) {
+export async function idbSet(key, value) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction('kv', 'readwrite');
@@ -95,6 +95,7 @@ function seed() {
     ],
     entries: [],
     generated: {},
+    tomb: [],
     shopping: []
   };
 }
@@ -104,8 +105,25 @@ let state = null;
 const listeners = new Set();
 let saveTimer = null;
 
+let changeHook = null;
+export function setChangeHook(fn) { changeHook = fn; }
+
+// Oudere gegevens aanvullen met velden die later zijn toegevoegd.
+function migrate(s) {
+  s.tomb = s.tomb || [];
+  s.generated = s.generated || {};
+  s.entries.forEach((e) => { if (e.choreId && !e.orig) e.orig = e.date; });
+  s.shopping.forEach((i, n) => { if (!i.t) i.t = n; });
+  return s;
+}
+
+export function emptyState() {
+  const s = seed();
+  return { ...s, dishes: [], chores: [], entries: [], shopping: [], generated: {}, tomb: [] };
+}
+
 export async function initStore() {
-  state = (await load()) || seed();
+  state = migrate((await load()) || seed());
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   persist(state);
   return state;
@@ -121,14 +139,29 @@ export function subscribe(fn) {
 export function update(fn) {
   const draft = structuredClone(state);
   fn(draft);
+  const prev = state;
+  state = draft;
+  if (changeHook) changeHook(prev, state);
+  listeners.forEach((l) => l(state));
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => persist(state), 150);
+}
+
+// Wijzigingen die van de ander komen: niet opnieuw versturen.
+export function applyRemote(fn) {
+  const draft = structuredClone(state);
+  fn(draft);
   state = draft;
   listeners.forEach((l) => l(state));
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => persist(state), 150);
 }
 
-export function replaceAll(newState) {
-  state = newState;
+// Alles vervangen. Bij send=true worden de verschillen ook verstuurd.
+export function replaceAll(newState, send = false) {
+  const prev = state;
+  state = migrate(newState);
+  if (send && changeHook) changeHook(prev, state);
   listeners.forEach((l) => l(state));
   persist(state);
 }
@@ -145,12 +178,20 @@ export function choreMatches(c, k) {
   return c.nth === 5 ? last : n === c.nth;
 }
 
+// Sleutel van één keer een vaste klus: klus + versie van de klus + oorspronkelijke datum.
+export const occKey = (choreId, rev, date) => choreId + '|' + (rev || 0) + '|' + date;
+
 function missingFor(s, from, to) {
+  const have = new Set(s.tomb);
+  s.entries.forEach((e) => { if (e.choreId) have.add(occKey(e.choreId, e.rev, e.orig || e.date)); });
   const out = [];
   s.chores.forEach((c) => {
     const start = c.since > from ? c.since : from;
     eachDay(start, to, (k) => {
-      if (choreMatches(c, k) && !s.generated[c.id + '|' + k]) out.push([c, k]);
+      if (!choreMatches(c, k)) return;
+      if (have.has(occKey(c.id, c.rev, k))) return;
+      if (!c.rev && s.generated[c.id + '|' + k]) return;
+      out.push([c, k]);
     });
   });
   return out;
@@ -161,8 +202,7 @@ export function ensureRange(from, to) {
   if (!missingFor(state, from, to).length) return;
   update((d) => {
     missingFor(d, from, to).forEach(([c, k]) => {
-      d.generated[c.id + '|' + k] = 1;
-      d.entries.push({ id: uid(), date: k, cat: c.cat, title: c.name, who: c.who === 'r' && !d.robot ? 'a' : c.who, done: false, choreId: c.id });
+      d.entries.push({ id: occKey(c.id, c.rev, k), date: k, orig: k, rev: c.rev || 0, cat: c.cat, title: c.name, who: c.who === 'r' && !d.robot ? 'a' : c.who, done: false, choreId: c.id });
     });
   });
 }
@@ -193,7 +233,7 @@ function addIngredients(d, e) {
   const dsh = d.dishes.find((x) => x.id === e.dishId);
   if (!dsh || !dsh.autoShop) return;
   dsh.ingredients.filter((i) => i.name.trim()).forEach((i) => {
-    d.shopping.push({ id: uid(), name: i.name + (i.amount ? ' (' + i.amount + ')' : ''), src: dsh.name, done: false, entryId: e.id });
+    d.shopping.push({ id: uid(), name: i.name + (i.amount ? ' (' + i.amount + ')' : ''), src: dsh.name, done: false, entryId: e.id, t: Date.now() });
   });
 }
 
@@ -223,6 +263,8 @@ export function saveEntry(data) {
 
 export function deleteEntry(id) {
   update((d) => {
+    const e = d.entries.find((x) => x.id === id);
+    if (e && e.choreId) d.tomb.push(occKey(e.choreId, e.rev, e.orig || e.date));
     removeIngredients(d, id);
     d.entries = d.entries.filter((x) => x.id !== id);
   });
@@ -242,20 +284,10 @@ export function saveChore(data) {
     let c = data.id && d.chores.find((x) => x.id === data.id);
     if (c) {
       // Toekomstige, nog niet gedane klussen opnieuw laten aanmaken met de nieuwe instellingen.
-      d.entries = d.entries.filter((e) => {
-        if (e.choreId === c.id && e.date >= t && !e.done) {
-          delete d.generated[c.id + '|' + e.date];
-          return false;
-        }
-        return true;
-      });
-      Object.keys(d.generated).forEach((k) => {
-        const [cid, dk] = k.split('|');
-        if (cid === c.id && dk >= t) delete d.generated[k];
-      });
-      Object.assign(c, data, { since: t > c.since ? t : c.since });
+      d.entries = d.entries.filter((e) => !(e.choreId === c.id && e.date >= t && !e.done));
+      Object.assign(c, data, { since: t > c.since ? t : c.since, rev: (c.rev || 0) + 1 });
     } else {
-      d.chores.push({ ...data, id: uid(), since: weekStart(t) });
+      d.chores.push({ ...data, id: uid(), rev: 0, since: weekStart(t) });
     }
   });
 }
@@ -295,7 +327,7 @@ export function dishToShopping(id) {
     const dsh = d.dishes.find((x) => x.id === id);
     if (!dsh) return;
     dsh.ingredients.filter((i) => i.name.trim()).forEach((i) => {
-      d.shopping.push({ id: uid(), name: i.name + (i.amount ? ' (' + i.amount + ')' : ''), src: dsh.name, done: false, entryId: null });
+      d.shopping.push({ id: uid(), name: i.name + (i.amount ? ' (' + i.amount + ')' : ''), src: dsh.name, done: false, entryId: null, t: Date.now() });
     });
   });
 }
@@ -303,7 +335,7 @@ export function dishToShopping(id) {
 // ---------- Boodschappen ----------
 export function addShopping(name) {
   if (!name.trim()) return;
-  update((d) => { d.shopping.push({ id: uid(), name: name.trim(), src: '', done: false, entryId: null }); });
+  update((d) => { d.shopping.push({ id: uid(), name: name.trim(), src: '', done: false, entryId: null, t: Date.now() }); });
 }
 
 export function toggleShopping(id) {

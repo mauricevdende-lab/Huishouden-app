@@ -18,15 +18,25 @@ Een app voor twee personen om samen het huishouden te plannen: wie kookt wat, wi
 - **Boodschappen**: gedeelde lijst; ingrediënten van geplande gerechten komen er vanzelf op.
 - **Instellingen**: namen en kleuren, robotstofzuiger aan/uit, back-up maken en terugzetten.
 
-## Opslag (versie 1)
+## Samen gebruiken (versie 2)
 
-Alles wordt bewaard **op het apparaat zelf** (IndexedDB in de browser). Er is geen server of database.
-Dat betekent dat elke telefoon zijn eigen gegevens heeft. Met **Instellingen → Back-up** kun je gegevens overzetten.
-In een volgende versie komt een gedeelde database, zodat je elkaars wijzigingen direct ziet. Daarvoor hoeft alleen `js/store.js` aangepast te worden.
+De app gebruikt [Supabase](https://supabase.com) als gedeelde database:
+
+- Iedereen logt in met een eigen e-mailadres en wachtwoord.
+- Eén persoon maakt een **huishouden** aan en deelt de uitnodigingscode; de ander doet mee met die code (maximaal twee personen).
+- Wijzigingen komen live bij de ander binnen. Zonder internet werkt de app gewoon door; wijzigingen worden verstuurd zodra er weer verbinding is.
+- Je kunt de app ook **alleen op je eigen telefoon** gebruiken, zonder account.
+
+Eenmalige instelling in Supabase:
+1. **SQL Editor → New query**: plak `supabase/schema.sql` en klik op **Run**.
+2. **Authentication → Sign In / Providers → Email**: zet **Confirm email** uit.
+
+De verbinding staat in `js/config.js`; de synchronisatie in `js/sync.js`.
 
 ## Techniek
 
 - Geen bouwstap nodig: gewone HTML, CSS en JavaScript-modules.
+- [supabase-js](https://github.com/supabase/supabase-js) (MIT), meegeleverd in `js/vendor/supabase.js`.
 - [Preact](https://preactjs.com) + [htm](https://github.com/developit/htm) (MIT), meegeleverd in `js/vendor/`.
 - Werkt offline dankzij `sw.js`. Verhoog `VERSION` in `sw.js` bij elke nieuwe versie.
 - Lokaal testen: `python3 -m http.server` in deze map en open `http://localhost:8000`.

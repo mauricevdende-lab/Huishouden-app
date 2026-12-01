@@ -1,5 +1,7 @@
 import { html, render, useState, useEffect } from './vendor/preact-htm.js';
 import { initStore, getState, subscribe } from './store.js';
+import { initSync, onSyncChange, getMeta } from './sync.js';
+import { AccountFlow } from './views/account.js';
 import { Nav, Toast } from './ui.js';
 import { WeekView } from './views/week.js';
 import { MonthView } from './views/month.js';
@@ -17,6 +19,8 @@ function parseHash() {
 function App() {
   const [s, setS] = useState(getState());
   const [route, setRoute] = useState(parseHash());
+  const [, setSyncTick] = useState(0);
+  useEffect(() => onSyncChange(() => setSyncTick((n) => n + 1)), []);
   useEffect(() => {
     const off = subscribe(setS);
     setS(getState()); // wijzigingen die al gebeurden voordat we luisterden
@@ -27,6 +31,11 @@ function App() {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+
+  const meta = getMeta();
+  if (meta.mode === 'unset' || meta.needsLogin || meta.onboarding) {
+    return html`<main class="app no-nav"><${AccountFlow} key="account" /></main><${Toast} />`;
+  }
 
   const { name, args } = route;
   let view, nav = true;
@@ -53,7 +62,7 @@ function App() {
   `;
 }
 
-initStore().then(() => {
+initStore().then(() => initSync()).then(() => {
   render(html`<${App} />`, document.getElementById('root'));
 }).catch((e) => {
   document.getElementById('root').textContent = 'De app kon niet starten: ' + e.message;

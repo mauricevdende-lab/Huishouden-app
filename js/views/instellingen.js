@@ -1,10 +1,22 @@
-import { html, useRef } from '../vendor/preact-htm.js';
+import { html, useRef, useState, useEffect } from '../vendor/preact-htm.js';
+import { getMeta, getStatus, onSyncChange, signOut, startOver, flush, pullAll } from '../sync.js';
+import { shareCode } from './account.js';
 import { Icon, IC, Avatar, person, COLORS, toast } from '../ui.js';
 import { setPerson, setRobot, exportJson, replaceAll, validImport } from '../store.js';
 import { todayKey } from '../dates.js';
 
 export function InstellingenView({ s }) {
   const fileRef = useRef();
+  const [, tick] = useState(0);
+  useEffect(() => onSyncChange(() => tick((n) => n + 1)), []);
+  const meta = getMeta(), st = getStatus();
+  const shared = meta.mode === 'shared';
+  const statusText = !st.online ? 'Offline: wijzigingen worden verstuurd zodra er internet is'
+    : st.error ? st.error
+    : st.pending ? st.pending + ' wijziging(en) worden verstuurd…'
+    : st.lastSync ? 'Bijgewerkt om ' + st.lastSync.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+    : 'Verbonden';
+  const statusColor = !st.online || st.error ? 'var(--k)' : 'var(--s)';
 
   const download = () => {
     const blob = new Blob([exportJson()], { type: 'application/json' });
@@ -25,7 +37,7 @@ export function InstellingenView({ s }) {
       const obj = JSON.parse(await f.text());
       if (!validImport(obj)) throw new Error();
       if (confirm('Alle gegevens op dit apparaat vervangen door deze back-up?')) {
-        replaceAll(obj);
+        replaceAll(obj, true);
         toast('Back-up teruggezet');
       }
     } catch (e) {
@@ -39,6 +51,28 @@ export function InstellingenView({ s }) {
       <h1 class="h1" style="margin: 0; font-size: 26px">Instellingen</h1>
     </div>
 
+    <h2 class="section-title"><span>Samen gebruiken</span></h2>
+    ${shared ? html`
+      <section class="card">
+        <div class="row" style="gap: 10px; font-size: 13px"><span aria-hidden="true" style=${{ width: '10px', height: '10px', borderRadius: '50%', background: statusColor, flex: '0 0 10px' }}></span><span>${statusText}</span></div>
+        <p class="small muted" style="margin: 12px 0 0">Ingelogd als ${meta.email || 'onbekend'}</p>
+        <div class="row" style="justify-content: space-between; margin-top: 16px">
+          <div>
+            <div class="small muted" style="font-weight: 700">Uitnodigingscode</div>
+            <div style="font-family: var(--display); font-size: 26px; letter-spacing: 0.12em; margin-top: 2px">${(meta.code || '').toUpperCase()}</div>
+          </div>
+          <button class="btn small" onClick=${() => shareCode(meta.code || '')}>Delen</button>
+        </div>
+        <div class="grid2" style="margin-top: 16px">
+          <button class="btn small" onClick=${async () => { await flush(); await pullAll(); toast('Bijgewerkt'); }}>Nu bijwerken</button>
+          <button class="btn small" onClick=${() => { if (confirm('Uitloggen? De planning blijft op deze telefoon staan tot je weer inlogt.')) signOut(); }}>Uitloggen</button>
+        </div>
+      </section>` : html`
+      <section class="card">
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--soft)">De app bewaart nu alles alleen op deze telefoon. Log in om samen dezelfde planning te gebruiken.</p>
+        <button class="btn primary block" style="margin-top: 14px" onClick=${() => startOver()}>Inloggen of account maken</button>
+      </section>`}
+
     <h2 class="section-title"><span>Profielen</span></h2>
     <div class="stack" style="gap: 12px">
       ${['a', 'b'].map((k) => {
@@ -48,7 +82,7 @@ export function InstellingenView({ s }) {
             <div class="row" style="gap: 14px">
               <${Avatar} p=${p} size=${56} />
               <div style="flex: 1; min-width: 0">
-                <label class="small muted" for=${'naam-' + k} style="font-weight: 700">Naam</label>
+                <label class="small muted" for=${'naam-' + k} style="font-weight: 700">Naam${shared && meta.slot === k ? ' (dit ben jij)' : ''}</label>
                 <input id=${'naam-' + k} class="input" style="height: 48px; margin-top: 6px" value=${s.people[k].name} maxlength="20"
                   onInput=${(e) => setPerson(k, { name: e.target.value })}
                   onBlur=${(e) => { if (!e.target.value.trim()) setPerson(k, { name: k === 'a' ? 'Jij' : 'Zij' }); }} />
@@ -80,13 +114,13 @@ export function InstellingenView({ s }) {
 
     <h2 class="section-title"><span>Back-up</span></h2>
     <section class="card">
-      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--soft)">Alles wordt op dit apparaat bewaard. Maak af en toe een back-up, of gebruik hem om de gegevens naar een ander apparaat over te zetten.</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--soft)">${shared ? 'Jullie gegevens staan veilig online. Een back-up is een extra kopie voor de zekerheid.' : 'Alles wordt op dit apparaat bewaard. Maak af en toe een back-up, of gebruik hem om de gegevens naar een ander apparaat over te zetten.'}</p>
       <div class="grid2" style="margin-top: 14px">
         <button class="btn small" onClick=${download}>Back-up maken</button>
         <button class="btn small" onClick=${() => fileRef.current.click()}>Terugzetten</button>
       </div>
       <input ref=${fileRef} type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" onChange=${onImport} />
     </section>
-    <p class="small muted" style="text-align: center; margin-top: 24px">Huishouden-app · versie 1</p>
+    <p class="small muted" style="text-align: center; margin-top: 24px">Huishouden-app · versie 2</p>
   `;
 }
