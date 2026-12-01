@@ -35,3 +35,10 @@ In een volgende versie komt een gedeelde database, zodat je elkaars wijzigingen 
 
 De voorbeeldfoto's in `img/gerechten/` komen uit de GCompris-afbeeldingen (KDE) en zijn vrijgegeven onder CC0 of Public Domain
 (makers: Miansari66, Garitzko, Popo le Chien, Kurt Kaiser, Bestalex, Paula Santos).
+
+## Android-app (APK)
+
+Bij elke wijziging bouwt GitHub automatisch een APK (zie `.github/workflows/android-apk.yml`).
+Download hem bij **Releases → Android-app (laatste versie) → huishouden.apk** en open het bestand op je Android-telefoon.
+De APK heeft zijn eigen opslag, los van de webversie: gebruik **Instellingen → Back-up** om gegevens over te zetten.
+`android-sign/debug.keystore` is een standaard ontwikkelsleutel (wachtwoord `android`), zodat updates over de vorige versie heen geïnstalleerd kunnen worden.
