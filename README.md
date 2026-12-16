@@ -14,7 +14,8 @@ Een app voor twee personen om samen het huishouden te plannen: wie kookt wat, wi
 - **Week**: per dag wie wat doet. Tik op een activiteit om hem aan te passen, tik op een naam om te wisselen.
 - **Maand**: kalender met wie heeft gekookt, schoongemaakt, gewassen of boodschappen gedaan, plus totalen.
 - **Koken**: avondeten per dag plannen, gerechten met foto, ingrediënten en notitie.
-- **Schoonmaken** en **Was**: vaste klussen (wekelijks of maandelijks) die vanzelf in de planning komen. Stofzuigen en dweilen kunnen ook door de robotstofzuiger.
+- **Schoonmaken** en **Was**: klussen per week inplannen en afvinken. Stofzuigen en dweilen kunnen ook door de robotstofzuiger.
+- **Vaste taken** (in Instellingen): alleen deze komen elke week of maand vanzelf in de planning. Standaard zijn dat stofzuigen en dweilen door de robot.
 - **Boodschappen**: gedeelde lijst; ingrediënten van geplande gerechten komen er vanzelf op.
 - **Instellingen**: namen en kleuren, robotstofzuiger aan/uit, back-up maken en terugzetten.
 

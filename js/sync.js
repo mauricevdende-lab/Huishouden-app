@@ -7,7 +7,7 @@
 // - Wijzigingen van de ander komen live binnen en worden in de lokale stand verwerkt.
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { getState, setChangeHook, applyRemote, replaceAll, idbGet, idbSet, occKey } from './store.js';
+import { getState, setChangeHook, applyRemote, replaceAll, idbGet, idbSet, occKey, cleanOldDefaults } from './store.js';
 
 const META_KEY = 'sync-meta';
 const KINDS = { dish: 'dishes', chore: 'chores', entry: 'entries', shop: 'shopping' };
@@ -42,7 +42,7 @@ async function saveMeta() {
 }
 
 // ---------- Vergelijken ----------
-function settingsOf(s) { return { people: s.people, robot: !!s.robot }; }
+function settingsOf(s) { return { people: s.people, robot: !!s.robot, flags: s.flags || {} }; }
 
 function snapshot(s) {
   const m = new Map();
@@ -77,7 +77,7 @@ function onLocalChange() {
 // ---------- Ontvangen ----------
 function applyRow(d, r) {
   if (r.kind === 'settings') {
-    if (!r.deleted && r.data) { d.people = r.data.people || d.people; d.robot = !!r.data.robot; }
+    if (!r.deleted && r.data) { d.people = r.data.people || d.people; d.robot = !!r.data.robot; d.flags = r.data.flags || {}; }
     return;
   }
   const key = KINDS[r.kind];
@@ -102,7 +102,7 @@ function sortState(d) {
 
 function stateFromRows(rows) {
   const base = getState();
-  const d = { ...structuredClone(base), dishes: [], chores: [], entries: [], shopping: [], tomb: [], generated: {} };
+  const d = { ...structuredClone(base), dishes: [], chores: [], entries: [], shopping: [], tomb: [], generated: {}, flags: {} };
   rows.forEach((r) => applyRow(d, r));
   Object.values(outbox).forEach((r) => applyRow(d, r)); // eigen wijzigingen die nog niet verstuurd zijn
   sortState(d);
@@ -127,6 +127,7 @@ export async function pullAll() {
     replaceAll(stateFromRows(rows));
     snap = snapshot(getState());
     Object.keys(outbox).forEach((k) => snap.delete(k)); // nog te versturen
+    cleanOldDefaults(); // eenmalig per huishouden; wordt via de wachtrij gedeeld
     status.error = '';
     status.lastSync = new Date();
   } catch (e) {

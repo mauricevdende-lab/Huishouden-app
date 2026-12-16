@@ -79,20 +79,12 @@ function seed() {
       dish('Falafel', 'img/gerechten/falafel.jpg', [['Falafel', '1 pak'], ['Pitabroodjes', '4 stuks'], ['Hummus', '1 bak'], ['Tomaat', '2 stuks']]),
       dish('Salade', 'img/gerechten/salade.jpg', [['Sla', '1 krop'], ['Paprika', '1 stuk'], ['Wortel', '2 stuks'], ['Feta', '1 blok']])
     ],
+    // Alleen deze vaste taken staan standaard aan; de rest stel je zelf in bij Instellingen.
     chores: [
       chore('s', 'Stofzuigen', 'week', 1, 'r'),
-      chore('s', 'Badkamer', 'week', 4, 'b'),
-      chore('s', 'Keuken', 'week', 5, 'a'),
-      chore('s', 'Dweilen', 'week', 6, 'r'),
-      chore('s', 'Ramen lappen', 'month', 5, 'b', 2),
-      chore('s', 'Koelkast', 'month', 6, 'a', 3),
-      chore('w', 'Bonte was', 'week', 0, 'b'),
-      chore('w', 'Witte was', 'week', 3, 'a'),
-      chore('w', 'Beddengoed', 'month', 6, 'b', 1),
-      chore('w', 'Handdoeken', 'month', 5, 'a', 2),
-      chore('b', 'Boodschappen doen', 'week', 2, 'b'),
-      chore('b', 'Boodschappen doen', 'week', 5, 'a')
+      chore('s', 'Dweilen', 'week', 6, 'r')
     ],
+    flags: { defaultsCleaned: true },
     entries: [],
     generated: {},
     tomb: [],
@@ -110,6 +102,7 @@ export function setChangeHook(fn) { changeHook = fn; }
 
 // Oudere gegevens aanvullen met velden die later zijn toegevoegd.
 function migrate(s) {
+  s.flags = s.flags || {};
   s.tomb = s.tomb || [];
   s.generated = s.generated || {};
   s.entries.forEach((e) => { if (e.choreId && !e.orig) e.orig = e.date; });
@@ -186,6 +179,7 @@ function missingFor(s, from, to) {
   s.entries.forEach((e) => { if (e.choreId) have.add(occKey(e.choreId, e.rev, e.orig || e.date)); });
   const out = [];
   s.chores.forEach((c) => {
+    if (c.who === 'r' && !s.robot) return; // robot staat uit: niets voor de robot inplannen
     const start = c.since > from ? c.since : from;
     eachDay(start, to, (k) => {
       if (!choreMatches(c, k)) return;
@@ -202,7 +196,7 @@ export function ensureRange(from, to) {
   if (!missingFor(state, from, to).length) return;
   update((d) => {
     missingFor(d, from, to).forEach(([c, k]) => {
-      d.entries.push({ id: occKey(c.id, c.rev, k), date: k, orig: k, rev: c.rev || 0, cat: c.cat, title: c.name, who: c.who === 'r' && !d.robot ? 'a' : c.who, done: false, choreId: c.id });
+      d.entries.push({ id: occKey(c.id, c.rev, k), date: k, orig: k, rev: c.rev || 0, cat: c.cat, title: c.name, who: c.who, done: false, choreId: c.id });
     });
   });
 }
@@ -363,6 +357,20 @@ export function setRobot(on) {
     d.robot = on;
     if (!on) d.entries.forEach((e) => { if (e.who === 'r' && !e.done) e.who = 'a'; });
   });
+}
+
+// Eenmalig (versie 3): de oude standaardklussen weghalen. Alleen vaste taken voor de robot blijven staan.
+// Wat al gedaan of al voorbij is blijft bewaard.
+export function cleanOldDefaults() {
+  if (state.flags && state.flags.defaultsCleaned) return false;
+  update((d) => {
+    const t = todayKey();
+    const removed = new Set(d.chores.filter((c) => c.who !== 'r').map((c) => c.id));
+    d.chores = d.chores.filter((c) => !removed.has(c.id));
+    d.entries = d.entries.filter((e) => !(removed.has(e.choreId) && e.date >= t && !e.done));
+    d.flags = { ...(d.flags || {}), defaultsCleaned: true };
+  });
+  return true;
 }
 
 export function validImport(obj) {

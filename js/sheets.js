@@ -94,7 +94,7 @@ export function EntrySheet({ s, entry, lockCat, onClose, onSaved }) {
 }
 
 export function ChoreSheet({ s, chore, onClose }) {
-  const [c, setC] = useState({ freq: 'week', weekday: 0, nth: 1, who: 'a', name: '', ...chore });
+  const [c, setC] = useState({ cat: 's', freq: 'week', weekday: 0, nth: 1, who: 'a', name: '', ...chore });
   const set = (patch) => setC((x) => {
     const n = { ...x, ...patch };
     if (!whoOptions(s, n.name).includes(n.who)) n.who = 'a';
@@ -103,7 +103,14 @@ export function ChoreSheet({ s, chore, onClose }) {
   const isNew = !c.id;
   const valid = !!c.name.trim();
   return html`
-    <${Sheet} title=${isNew ? 'Vaste klus toevoegen' : 'Vaste klus aanpassen'} onClose=${onClose}>
+    <${Sheet} title=${isNew ? 'Vaste taak toevoegen' : 'Vaste taak aanpassen'} onClose=${onClose}>
+      <span class="label">Soort</span>
+      <div class="pills">
+        ${['s', 'w', 'b'].map((k) => html`
+          <button class="pill" aria-pressed=${c.cat === k ? 'true' : 'false'} style=${c.cat === k ? { background: CAT[k].color, borderColor: CAT[k].color } : null}
+            onClick=${() => set({ cat: k, name: c.cat === k ? c.name : '' })}>${CAT[k].label}</button>`)}
+      </div>
+
       <label class="label" for="cname">Naam</label>
       <input id="cname" class="input" value=${c.name} onInput=${(ev) => set({ name: ev.target.value })} placeholder="Bijv. Badkamer" autocomplete="off" />
       <div class="pills" style="margin-top: 8px">
@@ -132,7 +139,7 @@ export function ChoreSheet({ s, chore, onClose }) {
       <p class="small muted" style="margin: 10px 0 0">Per keer kun je dit in de planning nog aanpassen.</p>
 
       <button class="btn primary block" style="margin-top: 24px" disabled=${!valid} onClick=${() => { saveChore({ ...c, name: c.name.trim() }); onClose(); }}>${isNew ? 'Toevoegen' : 'Opslaan'}</button>
-      ${!isNew && html`<button class="btn textonly danger block" onClick=${() => { if (confirm('Deze vaste klus verwijderen? Klussen die al gedaan zijn blijven bewaard.')) { deleteChore(c.id); onClose(); } }}>Vaste klus verwijderen</button>`}
+      ${!isNew && html`<button class="btn textonly danger block" onClick=${() => { if (confirm('Deze vaste taak verwijderen? Wat al gedaan is blijft bewaard.')) { deleteChore(c.id); onClose(); } }}>Vaste taak verwijderen</button>`}
     <//>`;
 }
 

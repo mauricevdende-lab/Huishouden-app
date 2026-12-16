@@ -1,12 +1,18 @@
 import { html, useRef, useState, useEffect } from '../vendor/preact-htm.js';
 import { getMeta, getStatus, onSyncChange, signOut, startOver, flush, pullAll } from '../sync.js';
 import { shareCode } from './account.js';
+import { ChoreSheet, choreRule } from '../sheets.js';
+import { CAT } from '../ui.js';
 import { Icon, IC, Avatar, person, COLORS, toast } from '../ui.js';
 import { setPerson, setRobot, exportJson, replaceAll, validImport } from '../store.js';
 import { todayKey } from '../dates.js';
 
-export function InstellingenView({ s }) {
+export function InstellingenView({ s, focus }) {
   const fileRef = useRef();
+  const vastRef = useRef();
+  const [chore, setChore] = useState(null);
+  useEffect(() => { if (focus === 'vast' && vastRef.current) vastRef.current.scrollIntoView({ block: 'start' }); }, [focus]);
+  const chores = [...s.chores].sort((x, y) => (x.cat + x.weekday).localeCompare(y.cat + y.weekday));
   const [, tick] = useState(0);
   useEffect(() => onSyncChange(() => tick((n) => n + 1)), []);
   const meta = getMeta(), st = getStatus();
@@ -99,6 +105,19 @@ export function InstellingenView({ s }) {
       })}
     </div>
 
+    <h2 class="section-title" ref=${vastRef} style="scroll-margin-top: 20px"><span>Vaste taken</span><span>${chores.length}</span></h2>
+    <p class="small muted" style="margin: -2px 0 10px; line-height: 1.5">Alleen deze taken komen elke week (of maand) vanzelf in de planning. De rest plan je per week zelf in.</p>
+    ${chores.length ? html`
+      <section class="list">
+        ${chores.map((c) => html`
+          <button class="item-main" style="width: 100%; min-height: 60px" onClick=${() => setChore(c)} key=${c.id}>
+            <span class="tile" style=${{ background: CAT[c.cat].color }}><${Icon} d=${CAT[c.cat].icon} size=${18} /></span>
+            <span class="item-text"><span class="item-title">${c.name}</span><span class="item-sub">${choreRule(c)}${c.who === 'r' && !s.robot ? ' · robot staat uit' : ''}</span></span>
+            <${Avatar} p=${person(s, c.who)} size=${28} />
+          </button>`)}
+      </section>` : html`<p class="muted" style="font-size: 14px">Nog geen vaste taken.</p>`}
+    <button class="btn dashed block" style="margin-top: 12px" onClick=${() => setChore({ cat: 's' })}><${Icon} d=${IC.plus} size=${16} sw=${2.4} />Vaste taak toevoegen</button>
+
     <h2 class="section-title"><span>Huishouden</span></h2>
     <section class="list">
       <div class="row" style="min-height: 64px">
@@ -121,6 +140,7 @@ export function InstellingenView({ s }) {
       </div>
       <input ref=${fileRef} type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" onChange=${onImport} />
     </section>
-    <p class="small muted" style="text-align: center; margin-top: 24px">Huishouden-app · versie 2</p>
+    <p class="small muted" style="text-align: center; margin-top: 24px">Huishouden-app · versie 3</p>
+    ${chore && html`<${ChoreSheet} s=${s} chore=${chore} onClose=${() => setChore(null)} />`}
   `;
 }

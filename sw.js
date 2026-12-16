@@ -1,6 +1,6 @@
 // Zorgt dat de app ook zonder internet opent.
 // Verhoog VERSION bij elke nieuwe versie van de app.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'huishouden-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

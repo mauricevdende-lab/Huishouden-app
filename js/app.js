@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect } from './vendor/preact-htm.js';
-import { initStore, getState, subscribe } from './store.js';
+import { initStore, getState, subscribe, cleanOldDefaults } from './store.js';
 import { initSync, onSyncChange, getMeta } from './sync.js';
 import { AccountFlow } from './views/account.js';
 import { Nav, Toast } from './ui.js';
@@ -51,7 +51,7 @@ function App() {
     case 'schoonmaken': view = html`<${KlussenView} s=${s} cat="s" key="s" />`; break;
     case 'was': view = html`<${KlussenView} s=${s} cat="w" key="w" />`; break;
     case 'boodschappen': view = html`<${BoodschappenView} s=${s} />`; break;
-    case 'instellingen': view = html`<${InstellingenView} s=${s} />`; nav = false; break;
+    case 'instellingen': view = html`<${InstellingenView} s=${s} focus=${args[0]} />`; nav = false; break;
     default: view = html`<${WeekView} s=${s} />`;
   }
 
@@ -63,6 +63,7 @@ function App() {
 }
 
 initStore().then(() => initSync()).then(() => {
+  if (getMeta().mode !== 'shared') cleanOldDefaults();
   render(html`<${App} />`, document.getElementById('root'));
 }).catch((e) => {
   document.getElementById('root').textContent = 'De app kon niet starten: ' + e.message;
